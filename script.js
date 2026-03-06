@@ -16,9 +16,9 @@ function initHeroAnimation() {
   if (!canvas) return;
 
   const context = canvas.getContext('2d');
-  const frameCount = 80; // Based on list_dir output
+  const frameCount = 80;
+  const startThreshold = 15; // Start animation after 15 frames are loaded
 
-  // Directory and filename prefix
   const dir = 'Pieces_falling_near_bottom_delpmaspu__000';
   const prefix = 'Pieces_falling_near_bottom_delpmaspu__';
 
@@ -27,6 +27,7 @@ function initHeroAnimation() {
 
   const images = [];
   let loadedImages = 0;
+  let animationStarted = false;
   const animationState = { frame: 0 };
 
   // Preload images
@@ -35,11 +36,19 @@ function initHeroAnimation() {
     img.src = currentFrame(i);
     img.onload = () => {
       loadedImages++;
-      if (loadedImages === 1) {
-        // Render first frame as soon as it's loaded
+
+      // Render first frame as soon as it's ready and fade in
+      if (i === 0) {
         render(0);
+        canvas.classList.add('loaded');
       }
-      if (loadedImages === frameCount) {
+
+      // Start animation once we have enough frames buffered or all loaded
+      if (
+        !animationStarted &&
+        (loadedImages >= startThreshold || loadedImages === frameCount)
+      ) {
+        animationStarted = true;
         startAnimation();
       }
     };
@@ -47,17 +56,15 @@ function initHeroAnimation() {
   }
 
   function render(index) {
-    if (!images[index]) return;
-
-    // Handle canvas sizing correctly
     const img = images[index];
+    if (!img || !img.complete) return;
+
     const canvasWidth = window.innerWidth;
     const canvasHeight = window.innerHeight;
 
     canvas.width = canvasWidth;
     canvas.height = canvasHeight;
 
-    // Calculate crop/scale (cover)
     const scale = Math.max(canvasWidth / img.width, canvasHeight / img.height);
     const x = canvasWidth / 2 - (img.width / 2) * scale;
     const y = canvasHeight / 2 - (img.height / 2) * scale;
@@ -67,8 +74,8 @@ function initHeroAnimation() {
   }
 
   function startAnimation() {
-    let lastTime = 0;
-    const fps = 24; // Standard cinematic FPS
+    let lastTime = performance.now();
+    const fps = 24;
     const interval = 1000 / fps;
 
     function loop(timestamp) {
@@ -77,11 +84,15 @@ function initHeroAnimation() {
       if (deltaTime > interval) {
         lastTime = timestamp - (deltaTime % interval);
 
-        if (animationState.frame < frameCount - 1) {
-          animationState.frame++;
-          render(animationState.frame);
+        // Only progress if the next image is actually loaded
+        const nextFrame = animationState.frame + 1;
+        if (nextFrame < frameCount) {
+          if (images[nextFrame] && images[nextFrame].complete) {
+            animationState.frame = nextFrame;
+            render(animationState.frame);
+          }
         } else {
-          return; // Stop the animation
+          return; // Stop at the end
         }
       }
 
@@ -91,7 +102,6 @@ function initHeroAnimation() {
     requestAnimationFrame(loop);
   }
 
-  // Handle Resize
   window.addEventListener('resize', () => {
     render(animationState.frame);
   });
